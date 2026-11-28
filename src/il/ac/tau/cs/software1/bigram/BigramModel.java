@@ -82,46 +82,31 @@ public class BigramModel {
      * @post: mVocabulary = prev(mVocabulary)
      * @post: mBigramCounts = prev(mBigramCounts)
      */
-public String[] buildVocabularyIndex(String fileName) throws IOException {
-    String[] vocabulary = new String[MAX_VOCABULARY_SIZE];
-    int count = 0;
+    public String[] buildVocabularyIndex(String fileName) throws IOException { // Question 1
+        String[] vocabulary = new String[MAX_VOCABULARY_SIZE];
+        int count = 0;
 
-    try (BufferedReader reader = new BufferedReader(new FileReader(fileName))) {
-        String line;
-
-        while ((line = reader.readLine()) != null) {
-            String[] tokens = line.trim().split("\\s+");
-
-            for (String token : tokens) {
-                String word = normalizeWord(token);
-
-                if (word != null && count < MAX_VOCABULARY_SIZE) {
-                    boolean exists = false;
-
-                    for (int i = 0; i < count; i++) {
-                        if (vocabulary[i].equals(word)) {
-                            exists = true;
-                            break;
-                        }
-                    }
-
-                    if (!exists) {
+        try (BufferedReader reader = new BufferedReader(new FileReader(fileName))) {
+            String line;
+            // Once the vocabulary is full, no later word can be added, so stop reading
+            while (count < MAX_VOCABULARY_SIZE && (line = reader.readLine()) != null) {
+                for (String token : splitToTokens(line)) {
+                    String word = normalizeWord(token);
+                    if (word != null && count < MAX_VOCABULARY_SIZE
+                            && indexInPrefix(vocabulary, count, word) == ELEMENT_NOT_FOUND) {
                         vocabulary[count] = word;
                         count++;
                     }
                 }
             }
         }
+
+        String[] result = new String[count];
+        for (int i = 0; i < count; i++) {
+            result[i] = vocabulary[i];
+        }
+        return result;
     }
-
-    String[] result = new String[count];
-
-    for (int i = 0; i < count; i++) {
-        result[i] = vocabulary[i];
-    }
-
-    return result;
-}
 
     /*
      * @post: mVocabulary = prev(mVocabulary)
@@ -134,9 +119,7 @@ public String[] buildVocabularyIndex(String fileName) throws IOException {
             String line;
             while ((line = reader.readLine()) != null) {
                 int previousIndex = ELEMENT_NOT_FOUND;
-                String[] tokens = line.trim().split("\\s+");
-
-                for (String token : tokens) {
+                for (String token : splitToTokens(line)) {
                     String word = normalizeWord(token);
                     int currentIndex = findIndex(vocabulary, word);
 
@@ -165,11 +148,11 @@ public String[] buildVocabularyIndex(String fileName) throws IOException {
                 new FileWriter(fileName + VOC_FILE_SUFFIX))) {
 
             writer.write(mVocabulary.length + " words");
-            writer.newLine();
+            writer.write('\n'); // "\n" on every OS, as in the given model files
 
             for (int i = 0; i < mVocabulary.length; i++) {
                 writer.write(i + "," + mVocabulary[i]);
-                writer.newLine();
+                writer.write('\n');
             }
         }
         try (BufferedWriter writer = new BufferedWriter(
@@ -180,7 +163,7 @@ public String[] buildVocabularyIndex(String fileName) throws IOException {
 
                     if (mBigramCounts[i][j] != 0) {
                         writer.write(i + "," + j + ":" + mBigramCounts[i][j]);
-                        writer.newLine();
+                        writer.write('\n');
                     }
                 }
             }
@@ -254,6 +237,29 @@ public String[] buildVocabularyIndex(String fileName) throws IOException {
             }
         }
         return true;
+    }
+
+    // Helpers for Questions 1 - 2
+
+    /*
+     * @pre: line != null
+     * @post: $ret = the whitespace-separated tokens of line (an empty token for a blank line)
+     */
+    private static String[] splitToTokens(String line) {
+        return line.trim().split("\\s+");
+    }
+
+    /*
+     * @pre: 0 <= size <= words.length, and words[0 .. size-1] != null
+     * @post: $ret = the index of word in words[0 .. size-1], or ELEMENT_NOT_FOUND
+     */
+    private static int indexInPrefix(String[] words, int size, String word) {
+        for (int i = 0; i < size; i++) {
+            if (words[i].equals(word)) {
+                return i;
+            }
+        }
+        return ELEMENT_NOT_FOUND;
     }
 
     ///////////////////////////////////////////////////////////////////////////
