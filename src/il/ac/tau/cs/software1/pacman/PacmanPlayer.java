@@ -1,7 +1,7 @@
 package il.ac.tau.cs.software1.pacman;
 
 import il.ac.tau.cs.software1.core.*;
-import il.ac.tau.cs.software1.inventory.Collectible;
+import il.ac.tau.cs.software1.inventory.Inventory;
 import il.ac.tau.cs.software1.inventory.InventoryComponent;
 import il.ac.tau.cs.software1.components.ImageComponent;
 import il.ac.tau.cs.software1.math.Vector2;
@@ -42,14 +42,15 @@ public class PacmanPlayer extends PacmanGameObject {
 		
 		else if (other instanceof PacmanBonus) {
 			PacmanBonus bonus = (PacmanBonus) other;
-			Collectible collectible = (Collectible) other;
-			float newWeight = inventoryComponent.getInventory().getTotalWeight()
-					+ collectible.getWeight();
+			Inventory inventory = inventoryComponent.getInventory();
+			float newWeight = inventory.getTotalWeight() + bonus.getWeight();
+			// Too heavy: do nothing at all (not collected, not moved, no score, not destroyed)
 			if (newWeight <= inventoryComponent.getMaxWeight()) {
-				inventoryComponent.getInventory().collect(collectible);
+				// Hide the bonus instead of destroying it. Use a copy, so that the bonuses
+				// do not share (and cannot change) the INVENTORY_POSITION constant
+				bonus.getTransformComponent().position = inventoryComponent.getInventoryPosition().copy();
+				inventory.collect(bonus);
 				addScore(bonus.bonusScore);
-				other.getTransformComponent().position =
-						inventoryComponent.getInventoryPosition().copy();
 			}
 		}
 	}
