@@ -105,4 +105,14 @@ class ExtraInventoryTest {
         assertEquals(3.0f, a.getMaxWeight());
         assertEquals(10.0f, b.getMaxWeight());
     }
+
+    @Test
+    void q6_totalWeightCountsEveryItemAfterTheArrayGrows() {
+        NaiveInventory inventory = new NaiveInventory();
+        for (int i = 0; i < 150; i++) {
+            inventory.collect(new Item(i % 2 == 0 ? 0.5f : 2.0f));
+        }
+        assertEquals(150, inventory.getCurrentCount());
+        assertEquals(187.5f, inventory.getTotalWeight());
+    }
 }

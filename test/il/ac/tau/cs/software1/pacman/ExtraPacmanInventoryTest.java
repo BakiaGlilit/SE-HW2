@@ -16,6 +16,24 @@ import il.ac.tau.cs.software1.math.Vector2;
  */
 class ExtraPacmanInventoryTest {
 
+    // A bonus that weighs 5 kg and is worth 50 points (only for these tests)
+    private static class HeavyBonus extends PacmanBonus {
+        HeavyBonus(PacmanGridComponent initialPosition) {
+            super(initialPosition);
+            this.bonusScore = 50;
+        }
+
+        @Override
+        public float getWeight() {
+            return 5.0f;
+        }
+
+        @Override
+        public float getPrice() {
+            return 99.0f;
+        }
+    }
+
     private static PacmanBonusDot dotAt(int x, int y) {
         return new PacmanBonusDot(new PacmanGridComponent(x, y));
     }
@@ -115,5 +133,40 @@ class ExtraPacmanInventoryTest {
         player.onHit(dotAt(22, 2));
         assertEquals(120, player.getScore());
         assertEquals(12, player.getInventoryComponent().getInventory().getCurrentCount());
+    }
+
+    @Test
+    void q9_tooHeavyBonusDoesNotBlockALighterOne() {
+        PacmanPlayer player = new PacmanPlayer(new PacmanGridComponent(1, 1));
+        for (int i = 0; i < 9; i++) {
+            player.onHit(dotAt(i, 2));
+        }
+        HeavyBonus heavy = new HeavyBonus(new PacmanGridComponent(3, 3));
+        float heavyX = heavy.getTransformComponent().position.x;
+
+        player.onHit(heavy);                  // 9 + 5 > 10: skipped
+        assertEquals(90, player.getScore());
+        assertEquals(9, player.getInventoryComponent().getInventory().getCurrentCount());
+        assertEquals(heavyX, heavy.getTransformComponent().position.x);
+        assertFalse(heavy.getShouldDelete());
+
+        player.onHit(dotAt(4, 4));            // 9 + 1 = 10: fits exactly
+        assertEquals(100, player.getScore());
+        assertEquals(10.0f, player.getInventoryComponent().getInventory().getTotalWeight());
+    }
+
+    @Test
+    void q9_heavyBonusThenDotsUntilFull() {
+        PacmanPlayer player = new PacmanPlayer(new PacmanGridComponent(1, 1));
+        HeavyBonus heavy = new HeavyBonus(new PacmanGridComponent(3, 3));
+        player.onHit(heavy);
+        assertEquals(50, player.getScore());
+        assertEquals(-100.0f, heavy.getTransformComponent().position.x);
+
+        for (int i = 0; i < 7; i++) {
+            player.onHit(dotAt(i, 2));
+        }
+        assertEquals(100, player.getScore());   // 5 + 5 dots = 10 kg, the last two dots do not fit
+        assertEquals(6, player.getInventoryComponent().getInventory().getCurrentCount());
     }
 }

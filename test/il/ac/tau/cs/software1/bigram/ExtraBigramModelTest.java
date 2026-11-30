@@ -249,4 +249,107 @@ class ExtraBigramModelTest {
         assertTrue(model.isLegalSentence(""));
         assertFalse(model.isLegalSentence("anything"));
     }
+
+    // ------------------------------------------------------------ More edge cases
+
+    @Test
+    void q1_lettersWithDigitsAreWordsAndDigitsOnlyAreNumbers() throws IOException {
+        String file = writeFile("mixed.txt", "R2D2 abc123 -5 3.14 007 r2d2");
+        assertArrayEquals(new String[]{"r2d2", "abc123", BigramModel.SOME_NUM},
+                new BigramModel().buildVocabularyIndex(file));
+    }
+
+    @Test
+    void q2_scansToTheEndOfALongFile() throws IOException {
+        String[] lines = new String[20001];
+        for (int i = 0; i < 20000; i++) {
+            lines[i] = "filler" + i + " more" + i;
+        }
+        lines[20000] = "a b b";
+        String file = writeFile("long.txt", lines);
+        assertArrayEquals(new int[][]{{0, 1}, {0, 1}},
+                new BigramModel().buildCountsArray(file, new String[]{"a", "b"}));
+    }
+
+    @Test
+    void q3_pairsAreOrderedAsNumbersNotAsText() throws IOException {
+        BigramModel model = new BigramModel();
+        model.mVocabulary = new String[11];
+        for (int i = 0; i < 11; i++) {
+            model.mVocabulary[i] = "w" + i;
+        }
+        model.mBigramCounts = new int[11][11];
+        model.mBigramCounts[10][0] = 1;
+        model.mBigramCounts[2][10] = 4;
+        model.mBigramCounts[2][3] = 5;
+        model.mBigramCounts[1][0] = 2;
+        String saved = tempDir.resolve("order").toString();
+        model.saveModel(saved);
+
+        assertEquals(List.of("1,0:2", "2,3:5", "2,10:4", "10,0:1"),
+                Files.readAllLines(Path.of(saved + ".counts")));
+        List<String> voc = Files.readAllLines(Path.of(saved + ".voc"));
+        assertEquals("11 words", voc.get(0));
+        assertEquals("10,w10", voc.get(11));
+    }
+
+    @Test
+    void q3_saveOverwritesOldFilesWithTheSameName() throws IOException {
+        String saved = tempDir.resolve("same").toString();
+        BigramModel big = new BigramModel();
+        big.initModel("resources/bigram/all_you_need.txt");
+        big.saveModel(saved);
+
+        BigramModel small = new BigramModel();
+        small.mVocabulary = new String[]{"solo"};
+        small.mBigramCounts = new int[][]{{0}};
+        small.saveModel(saved);
+
+        assertEquals(List.of("1 words", "0,solo"), Files.readAllLines(Path.of(saved + ".voc")));
+        assertEquals(0L, Files.size(Path.of(saved + ".counts")));
+    }
+
+    @Test
+    void q4_loadAnEmptyModel() throws IOException {
+        writeFile("none.voc", "0 words");
+        writeFile("none.counts");
+        BigramModel model = new BigramModel();
+        model.loadModel(tempDir.resolve("none").toString());
+        assertEquals(0, model.mVocabulary.length);
+        assertEquals(0, model.mBigramCounts.length);
+        assertTrue(model.isLegalSentence(""));
+        assertFalse(model.isLegalSentence("love"));
+    }
+
+    @Test
+    void q4_loadThenSaveGivesTheGivenFilesBack() throws IOException {
+        BigramModel model = new BigramModel();
+        model.loadModel("resources/bigram/all_you_need_model");
+        String saved = tempDir.resolve("again").toString();
+        model.saveModel(saved);
+
+        assertArrayEquals(Files.readAllBytes(Path.of("resources/bigram/all_you_need_model.voc")),
+                Files.readAllBytes(Path.of(saved + ".voc")));
+        assertArrayEquals(Files.readAllBytes(Path.of("resources/bigram/all_you_need_model.counts")),
+                Files.readAllBytes(Path.of(saved + ".counts")));
+    }
+
+    @Test
+    void q5_sentencesAreNotNormalized() throws IOException {
+        String file = writeFile("year.txt", "In 1984 and 2001");
+        BigramModel model = new BigramModel();
+        model.initModel(file);
+        assertTrue(model.isLegalSentence("in some_num and some_num"));
+        assertFalse(model.isLegalSentence("in 1984"));   // "1984" itself is not in the vocabulary
+        assertFalse(model.isLegalSentence("In"));        // neither is "In" with a capital letter
+    }
+
+    @Test
+    void q5_worksOnALoadedModel() throws IOException {
+        BigramModel model = new BigramModel();
+        model.loadModel("resources/bigram/all_you_need_model");
+        assertTrue(model.isLegalSentence("love all you"));
+        assertFalse(model.isLegalSentence("love is is"));
+        assertFalse(model.isLegalSentence("beatles"));
+    }
 }
